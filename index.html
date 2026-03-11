@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>垚垚的秘密基地</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        rosewater: '#FFE4E1', /* 迷雾玫瑰色 */
+                        blush: '#FFC0CB',     /* 经典粉红 */
+                        dustyrose: '#D87093', /* 苍白紫罗兰红（用于强调） */
+                        deeprose: '#9E4770',  /* 深玫瑰色（用于文字阅读） */
+                        snow: '#FFFDF9'
+                    },
+                    boxShadow: {
+                        'glass': '0 8px 32px 0 rgba(216, 112, 147, 0.15)',
+                        'glass-inner': 'inset 0 2px 10px 0 rgba(255, 255, 255, 0.5)'
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            /* 整个页面变成温柔的粉色渐变 */
+            background: linear-gradient(135deg, #FFF0F5 0%, #FFE4E1 50%, #FFD1DC 100%);
+            touch-action: none; 
+            color: #9E4770; /* 默认文字颜色改为深玫瑰色 */
+        }
+        .font-chinese {
+            font-family: 'Ma Shan Zheng', cursive;
+        }
+        /* 针对粉色背景优化的毛玻璃质感 */
+        .glass {
+            background: rgba(255, 255, 255, 0.55);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            border-top: 1px solid rgba(255, 255, 255, 1);
+            border-left: 1px solid rgba(255, 255, 255, 1);
+        }
+        .glass-dark {
+            background: rgba(255, 255, 255, 0.4);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+        }
+        
+        /* 交互动画 */
+        .btn-press:active {
+            transform: scale(0.95);
+        }
+        
+        /* 布局层级 */
+        #bg-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: auto; }
+        #app-ui { position: relative; z-index: 10; width: 100vw; height: 100vh; display: flex; flex-direction: column; }
+        
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* 琴键重新设计：数字简谱风格 */
+        .piano-key { flex: 1; border-radius: 0 0 8px 8px; position: relative; transition: background 0.1s, transform 0.1s; }
+        .piano-key.white { 
+            background: rgba(255,255,255,0.95); 
+            border: 1px solid #FFC0CB; 
+            height: 100%; 
+            z-index: 1; 
+            margin: 0 2px;
+            box-shadow: 0 4px 6px rgba(216, 112, 147, 0.1);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 12px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #D87093;
+        }
+        .piano-key.black { 
+            background: #9E4770; 
+            height: 55%; 
+            width: 8%; 
+            position: absolute; 
+            top: 0; 
+            z-index: 2; 
+            border-radius: 0 0 6px 6px; 
+            transform: translateX(-50%); 
+            left: 0; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .piano-key.white:active, .piano-key.white.active { 
+            background: #FFE4E1; 
+            transform: translateY(2px);
+            box-shadow: inset 0 2px 5px rgba(216, 112, 147, 0.2);
+        }
+        .piano-key.black:active, .piano-key.black.active { 
+            background: #D87093; 
+        }
+        
+        /* 弹窗居中与动画 */
+        .modal-center { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+        @keyframes popIn {
+            from { opacity: 0; transform: translate(-50%, -40%) scale(0.9); }
+            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+        .pop-in { animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        /* 底部导航栏高亮 */
+        .nav-active { color: #D87093; font-weight: bold; transform: scale(1.1); transition: all 0.3s; }
+        .nav-inactive { color: #E8B4B8; transition: all 0.3s; }
+    </style>
+</head>
+<body class="antialiased selection:bg-dustyrose selection:text-white">
+
+    <!-- 欢迎屏 / 音频解锁 -->
+    <div id="splash-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#FFE4E1] transition-opacity duration-700">
+        <div class="glass p-8 rounded-3xl text-center shadow-glass mx-4 btn-press cursor-pointer border-2 border-white" onclick="initApp()">
+            <i class="fa-solid fa-heart text-dustyrose text-5xl mb-4 animate-pulse"></i>
+            <h1 class="text-3xl font-chinese text-deeprose mb-2">垚垚的秘密基地</h1>
+            <p class="text-sm text-deeprose/70 mb-8">点击开启，进入粉色梦境</p>
+            <div class="inline-block bg-dustyrose text-white px-8 py-3 rounded-full font-bold shadow-[0_4px_15px_rgba(216,112,147,0.4)]">
+                接收爱意
+            </div>
+        </div>
+    </div>
+
+    <!-- 背景 Canvas (漫天樱花与烟花) -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- 主体 UI -->
+    <div id="app-ui" class="hidden opacity-0 transition-opacity duration-1000 pb-20">
+        
+        <!-- 标签内容区 -->
+        <div class="flex-1 overflow-y-auto no-scrollbar relative p-4" id="content-area">
+            
+            <!-- 模块：中枢 (Home) -->
+            <section id="sec-home" class="h-full flex flex-col justify-center items-center text-center pb-10">
+                <div class="glass p-8 rounded-3xl shadow-glass w-full max-w-sm relative overflow-hidden border-2 border-white">
+                    <div class="absolute -top-10 -right-10 w-32 h-32 bg-white rounded-full opacity-50 blur-2xl"></div>
+                    <div class="absolute -bottom-10 -left-10 w-32 h-32 bg-blush rounded-full opacity-40 blur-2xl"></div>
+                    
+                    <h2 id="time-greeting" class="text-4xl font-chinese text-dustyrose mb-2 relative z-10">想你了</h2>
+                    <div id="clock" class="text-6xl font-bold tracking-widest mb-6 text-deeprose drop-shadow-sm relative z-10">00:00</div>
+                    
+                    <div class="glass-dark p-4 rounded-2xl mb-4 flex items-center justify-between relative z-10">
+                        <div class="text-left">
+                            <div class="text-sm text-deeprose/70">当前位置天气</div>
+                            <div id="weather-desc" class="text-lg font-bold text-dustyrose">获取中...</div>
+                        </div>
+                        <div id="weather-temp" class="text-3xl font-light text-deeprose">--°C</div>
+                    </div>
+                    
+                    <p class="text-sm italic text-deeprose/80 mt-6 leading-relaxed bg-white/40 p-4 rounded-xl border border-white/60 relative z-10 shadow-inner">
+                        “无论外面天气怎样，<br>你在我心里永远是恒温 26 度的春天。”
+                    </p>
+                </div>
+            </section>
+
+            <!-- 模块：日历 (Calendar) -->
+            <section id="sec-calendar" class="h-full hidden flex-col items-center">
+                <h2 class="text-3xl font-chinese text-dustyrose mb-6 mt-4 drop-shadow-sm">
+                    <i class="fa-solid fa-droplet mr-2 text-rose-400"></i>专属经期记录
+                </h2>
+                
+                <div class="glass p-5 rounded-3xl shadow-glass w-full max-w-sm border-2 border-white">
+                    <div class="flex justify-between items-center mb-6 px-2">
+                        <button onclick="changeMonth(-1)" class="w-10 h-10 rounded-full bg-white/60 flex items-center justify-center btn-press text-dustyrose shadow-sm"><i class="fa-solid fa-chevron-left"></i></button>
+                        <div id="cal-month-year" class="font-bold text-xl tracking-wide text-deeprose">2026年 3月</div>
+                        <button onclick="changeMonth(1)" class="w-10 h-10 rounded-full bg-white/60 flex items-center justify-center btn-press text-dustyrose shadow-sm"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                    
+                    <div class="grid grid-cols-7 gap-1 text-center text-sm mb-3 font-bold text-dustyrose/80">
+                        <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+                    </div>
+                    
+                    <div id="cal-grid" class="grid grid-cols-7 gap-2 text-center">
+                        <!-- JS 注入日期 -->
+                    </div>
+                    
+                    <div class="mt-8 flex items-center justify-center text-xs text-deeprose/70 gap-2 bg-white/50 py-2 rounded-full">
+                        <i class="fa-solid fa-mug-hot text-dustyrose"></i>
+                        <span>点开每一天，给你恒温的关怀与守护</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 模块：琴房 (Piano) -->
+            <section id="sec-piano" class="h-full hidden flex-col">
+                <div class="flex-1 flex flex-col items-center justify-center p-4 pt-8 relative">
+                    <h2 class="text-3xl font-chinese text-dustyrose mb-4 absolute top-4 left-1/2 transform -translate-x-1/2 drop-shadow-sm whitespace-nowrap">
+                        <i class="fa-solid fa-music mr-2"></i>星空琴房
+                    </h2>
+                    
+                    <!-- 乐谱显示区 -->
+                    <div class="glass w-full max-w-sm rounded-3xl p-5 mb-8 text-center flex-1 max-h-48 overflow-y-auto relative border-2 border-white shadow-glass">
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-sm font-bold text-deeprose">当前简谱</span>
+                            <select id="song-select" class="bg-white/60 text-dustyrose font-bold text-sm rounded-xl p-2 outline-none border border-white shadow-sm" onchange="loadSong()">
+                                <option value="bigfish">大鱼 (长版)</option>
+                                <option value="wind">起风了 (长版)</option>
+                                <option value="sunny">晴天</option>
+                                <option value="fairy">童话</option>
+                                <option value="free">自由弹奏</option>
+                            </select>
+                        </div>
+                        <div id="sheet-music" class="flex flex-wrap justify-center gap-3 text-2xl font-bold font-mono text-deeprose/40">
+                            <!-- JS 注入简谱 -->
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 钢琴键盘 (底部) -->
+                <div class="h-52 w-full bg-rosewater/80 p-2 pb-8 backdrop-blur-xl rounded-t-[2.5rem] border-t-4 border-white shadow-[0_-10px_30px_rgba(216,112,147,0.2)] relative flex">
+                    <!-- 白键 (简谱 1-8) -->
+                    <div class="flex w-full h-full relative gap-1" id="white-keys">
+                        <div class="piano-key white btn-press" data-note="1" onclick="playNote('1')">1</div>
+                        <div class="piano-key white btn-press" data-note="2" onclick="playNote('2')">2</div>
+                        <div class="piano-key white btn-press" data-note="3" onclick="playNote('3')">3</div>
+                        <div class="piano-key white btn-press" data-note="4" onclick="playNote('4')">4</div>
+                        <div class="piano-key white btn-press" data-note="5" onclick="playNote('5')">5</div>
+                        <div class="piano-key white btn-press" data-note="6" onclick="playNote('6')">6</div>
+                        <div class="piano-key white btn-press" data-note="7" onclick="playNote('7')">7</div>
+                        <div class="piano-key white btn-press" data-note="8" onclick="playNote('8')">i</div>
+                    </div>
+                    <!-- 黑键 (仅用于视觉和半音，不标记文字) -->
+                    <div id="black-keys-container" class="absolute top-2 left-2 right-2 h-full pointer-events-none">
+                        <!-- JS 注入定位 -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- 模块：涂鸦 (Doodle) -->
+            <section id="sec-doodle" class="h-full hidden flex-col">
+                <div class="absolute inset-0 z-0 bg-white/20 rounded-3xl m-4 border-2 border-white shadow-inner">
+                    <canvas id="doodle-canvas" class="w-full h-full touch-none rounded-3xl"></canvas>
+                </div>
+                
+                <div class="absolute top-8 left-8 right-8 z-10 flex justify-between items-center pointer-events-none">
+                    <h2 class="text-3xl font-chinese text-dustyrose drop-shadow-sm pointer-events-auto">情绪涂鸦室</h2>
+                    <button onclick="clearDoodle()" class="bg-white/80 backdrop-blur-md px-5 py-2 rounded-full text-sm btn-press pointer-events-auto text-dustyrose font-bold shadow-md">
+                        <i class="fa-solid fa-eraser mr-1"></i>清空
+                    </button>
+                </div>
+                
+                <div class="absolute bottom-8 left-1/2 transform -translate-x-1/2 z-10 glass p-3 rounded-full flex gap-4 pointer-events-auto shadow-glass border-2 border-white">
+                    <button class="w-10 h-10 rounded-full bg-[#D87093] shadow-inner btn-press border-2 border-white scale-110" onclick="setDoodleColor('#D87093', this)"></button>
+                    <button class="w-10 h-10 rounded-full bg-[#FFB6C1] shadow-inner btn-press border-2 border-transparent" onclick="setDoodleColor('#FFB6C1', this)"></button>
+                    <button class="w-10 h-10 rounded-full bg-[#FF69B4] shadow-inner btn-press border-2 border-transparent" onclick="setDoodleColor('#FF69B4', this)"></button>
+                    <button class="w-10 h-10 rounded-full bg-[#9E4770] shadow-inner btn-press border-2 border-transparent" onclick="setDoodleColor('#9E4770', this)"></button>
+                    <button class="w-10 h-10 rounded-full bg-[#FFFFFF] shadow-inner btn-press border-2 border-transparent" onclick="setDoodleColor('#FFFFFF', this)"></button>
+                </div>
+            </section>
+        </div>
+
+        <!-- 底部导航栏 -->
+        <nav class="glass absolute bottom-4 left-4 right-4 rounded-[2rem] flex justify-around items-center p-3 shadow-glass z-50 border-2 border-white">
+            <button onclick="switchTab('home')" class="nav-btn nav-active flex flex-col items-center btn-press w-16" data-target="sec-home">
+                <i class="fa-solid fa-house-chimney-heart text-2xl mb-1"></i>
+                <span class="text-[10px] font-bold">中枢</span>
+            </button>
+            <button onclick="switchTab('calendar')" class="nav-btn nav-inactive flex flex-col items-center btn-press w-16" data-target="sec-calendar">
+                <i class="fa-solid fa-calendar-day text-2xl mb-1"></i>
+                <span class="text-[10px] font-bold">记忆</span>
+            </button>
+            <button onclick="switchTab('piano')" class="nav-btn nav-inactive flex flex-col items-center btn-press w-16" data-target="sec-piano">
+                <i class="fa-solid fa-music text-2xl mb-1"></i>
+                <span class="text-[10px] font-bold">琴房</span>
+            </button>
+            <button onclick="switchTab('doodle')" class="nav-btn nav-inactive flex flex-col items-center btn-press w-16" data-target="sec-doodle">
+                <i class="fa-solid fa-palette text-2xl mb-1"></i>
+                <span class="text-[10px] font-bold">涂鸦</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- 交互弹窗：包含情话与特殊日期标记 -->
+    <div id="romance-modal" class="fixed inset-0 z-50 hidden bg-rosewater/60 backdrop-blur-sm transition-opacity">
+        <div class="absolute modal-center glass p-8 rounded-[2rem] shadow-glass w-11/12 max-w-sm text-center pop-in border-2 border-white">
+            <div class="absolute -top-6 left-1/2 transform -translate-x-1/2 bg-white w-14 h-14 rounded-full flex items-center justify-center shadow-md">
+                <i class="fa-solid fa-envelope-open-heart text-3xl text-dustyrose animate-bounce"></i>
+            </div>
+            
+            <h3 class="text-xl font-bold text-deeprose mb-4 mt-4" id="modal-title">写给你的话</h3>
+            <p class="text-lg text-deeprose/90 mb-8 leading-relaxed font-chinese" id="modal-desc">
+                这里是一句很美的情话。
+            </p>
+            
+            <div class="flex flex-col gap-3">
+                <button id="modal-mark-btn" onclick="toggleCurrentDate()" class="bg-dustyrose text-white px-6 py-3 rounded-full font-bold shadow-[0_4px_15px_rgba(216,112,147,0.4)] btn-press flex items-center justify-center">
+                    <i class="fa-solid fa-heart mr-2"></i> 标记为特殊日子
+                </button>
+                <button onclick="closeModal()" class="bg-white/80 text-deeprose border border-white px-6 py-3 rounded-full font-bold shadow-sm btn-press">
+                    偷偷藏在心里
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs & 逻辑代码 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // 1. Firebase 初始化与同步逻辑
+        // ==========================================
+        let db, auth, currentUser = null;
+        let markedDates = []; 
+        let unsubCalendar = null;
+        let selectedDateStr = null; // 用于记录当前弹窗选中的日期
+        
+        const initFirebase = async () => {
+            try {
+                const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+                    apiKey: "", authDomain: "", projectId: "", storageBucket: "", messagingSenderId: "", appId: ""
+                };
+                
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        currentUser = user;
+                        listenToCalendarData();
+                    } else {
+                        currentUser = null;
+                        if(unsubCalendar) unsubCalendar();
+                    }
+                });
+            } catch (e) {
+                console.warn("无 Firebase 配置，转为本地模式", e);
+            }
+        };
+
+        const getAppId = () => typeof __app_id !== 'undefined' ? __app_id : 'yaoyao-secret-base';
+
+        const listenToCalendarData = () => {
+            if (!currentUser || !db) return;
+            const docRef = doc(db, 'artifacts', getAppId(), 'users', currentUser.uid, 'calendar', 'dates');
+            
+            unsubCalendar = onSnapshot(docRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    markedDates = docSnap.data().dates || [];
+                } else {
+                    markedDates = [];
+                }
+                renderCalendar();
+                updateModalButtonState();
+            }, (error) => {
+                console.error("同步失败:", error);
+            });
+        };
+
+        window.toggleCurrentDate = async () => {
+            if (!selectedDateStr) return;
+            
+            let newDates = [...markedDates];
+            if (newDates.includes(selectedDateStr)) {
+                newDates = newDates.filter(d => d !== selectedDateStr);
+            } else {
+                newDates.push(selectedDateStr);
+            }
+            
+            // 本地状态乐观更新
+            markedDates = newDates;
+            renderCalendar();
+            updateModalButtonState();
+            
+            if (!currentUser || !db) return;
+            
+            // 云端同步
+            const docRef = doc(db, 'artifacts', getAppId(), 'users', currentUser.uid, 'calendar', 'dates');
+            try {
+                await setDoc(docRef, { dates: newDates });
+            } catch (error) {
+                console.error("保存日期失败:", error);
+            }
+        };
+
+        // ==========================================
+        // 2. 浪漫文案库与弹窗逻辑
+        // ==========================================
+        const quotes = [
+            "肚子疼不疼？多喝点热水，好想隔着屏幕抱抱你。",
+            "特殊时期要乖乖的哦，不许吃凉的，不许熬夜。",
+            "今天大姨妈来了是不是很累？辛苦啦我的宝贝，快去休息~",
+            "隔空给你揉揉肚子，把所有的不舒服都赶走！",
+            "你在我这里，永远有无理取闹和随时撒娇的特权。",
+            "距离是一份考卷，测量相思的深度。我交的白卷，因为满脑子都是你。",
+            "见不到你的日子里，你要替我好好照顾你自己。",
+            "熬过不能相见的日子，就是一生。宝贝今天也要开心哦。",
+            "红糖水泡了吗？暖宝宝贴了吗？不要让我担心呀。",
+            "晚安，要在粉色的梦里相见哦，梦里我给你揉肚子。"
+        ];
+
+        window.handleDateClick = (dateStr) => {
+            selectedDateStr = dateStr;
+            const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
+            
+            document.getElementById('modal-title').innerText = dateStr.replace(/-/g, '/');
+            document.getElementById('modal-desc').innerText = randomQuote;
+            
+            updateModalButtonState();
+
+            const modal = document.getElementById('romance-modal');
+            modal.classList.remove('hidden');
+            setTimeout(() => modal.classList.add('opacity-100'), 10);
+        };
+
+        const updateModalButtonState = () => {
+            const btn = document.getElementById('modal-mark-btn');
+            if (markedDates.includes(selectedDateStr)) {
+                btn.innerHTML = `<i class="fa-solid fa-eraser mr-2"></i> 取消生理期记录`;
+                btn.className = "bg-white/50 text-deeprose border-2 border-dustyrose px-6 py-3 rounded-full font-bold btn-press flex items-center justify-center";
+            } else {
+                btn.innerHTML = `<i class="fa-solid fa-droplet mr-2"></i> 记录生理期 (大姨妈)`;
+                btn.className = "bg-dustyrose text-white px-6 py-3 rounded-full font-bold shadow-[0_4px_15px_rgba(216,112,147,0.4)] btn-press flex items-center justify-center";
+            }
+        };
+
+        window.closeModal = () => {
+            const modal = document.getElementById('romance-modal');
+            modal.classList.remove('opacity-100');
+            setTimeout(() => modal.classList.add('hidden'), 300);
+        };
+
+        window.showFinishModal = () => {
+            document.getElementById('modal-title').innerText = "演奏完成🎵";
+            document.getElementById('modal-desc').innerText = "你弹琴的样子一定很可爱。";
+            document.getElementById('modal-mark-btn').style.display = 'none'; // 隐藏日历按钮
+            const modal = document.getElementById('romance-modal');
+            modal.classList.remove('hidden');
+            setTimeout(() => modal.classList.add('opacity-100'), 10);
+            
+            // 恢复按钮显示以便日历使用
+            setTimeout(() => {
+                document.getElementById('modal-mark-btn').style.display = 'flex';
+            }, 500);
+        };
+
+        // ==========================================
+        // 3. 时间与天气中枢
+        // ==========================================
+        const updateTime = () => {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('clock').innerText = `${hours}:${minutes}`;
+
+            let greeting = "想你了";
+            if (hours >= 5 && hours < 11) greeting = "早安，小仙女";
+            else if (hours >= 11 && hours < 14) greeting = "午安，按时吃饭哦";
+            else if (hours >= 14 && hours < 19) greeting = "下午好，阳光和你都在";
+            else if (hours >= 19 && hours < 23) greeting = "晚上好，今天辛苦啦";
+            else greeting = "夜深了，早点睡美容觉";
+            document.getElementById('time-greeting').innerText = greeting;
+        };
+
+        const fetchWeather = async () => {
+            try {
+                if ("geolocation" in navigator) {
+                    navigator.geolocation.getCurrentPosition(async (position) => {
+                        const { latitude, longitude } = position.coords;
+                        const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current_weather=true`);
+                        const data = await res.json();
+                        if (data.current_weather) {
+                            const temp = data.current_weather.temperature;
+                            const code = data.current_weather.weathercode;
+                            document.getElementById('weather-temp').innerText = `${temp}°C`;
+                            document.getElementById('weather-desc').innerText = getWeatherDesc(code);
+                        }
+                    }, () => {
+                        document.getElementById('weather-desc').innerText = "未获取位置";
+                        document.getElementById('weather-temp').innerText = "26°C";
+                    });
+                }
+            } catch (e) {}
+        };
+
+        const getWeatherDesc = (code) => {
+            if(code === 0) return "晴空万里";
+            if(code >= 1 && code <= 3) return "多云转晴";
+            if(code >= 45 && code <= 48) return "雾蒙蒙";
+            if(code >= 51 && code <= 67) return "细雨绵绵";
+            if(code >= 71 && code <= 77) return "雪花飘飘";
+            if(code >= 80 && code <= 82) return "阵雨";
+            if(code >= 95) return "雷雨交加";
+            return "阴天";
+        };
+
+        // ==========================================
+        // 4. 云端记忆日历渲染
+        // ==========================================
+        let currentDate = new Date();
+
+        window.changeMonth = (delta) => {
+            currentDate.setMonth(currentDate.getMonth() + delta);
+            renderCalendar();
+        };
+
+        const renderCalendar = () => {
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            document.getElementById('cal-month-year').innerText = `${year}年 ${month + 1}月`;
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const grid = document.getElementById('cal-grid');
+            grid.innerHTML = '';
+
+            for (let i = 0; i < firstDay; i++) grid.innerHTML += `<div></div>`;
+
+            const today = new Date();
+            for (let i = 1; i <= daysInMonth; i++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+                const isMarked = markedDates.includes(dateStr);
+                const isToday = today.getFullYear() === year && today.getMonth() === month && today.getDate() === i;
+                
+                let btnClasses = "w-10 h-10 rounded-full flex items-center justify-center mx-auto transition-all duration-300 text-sm font-bold cursor-pointer ";
+                
+                if (isMarked) {
+                    btnClasses += "bg-dustyrose text-white shadow-[0_0_15px_rgba(216,112,147,0.6)] transform scale-110";
+                } else if (isToday) {
+                    btnClasses += "bg-white border-2 border-dustyrose text-dustyrose";
+                } else {
+                    btnClasses += "text-deeprose bg-white/40 hover:bg-white/80";
+                }
+
+                grid.innerHTML += `
+                    <div class="py-1">
+                        <button class="${btnClasses}" onclick="handleDateClick('${dateStr}')">${i}</button>
+                    </div>
+                `;
+            }
+        };
+
+        // ==========================================
+        // 5. 漫天樱花与烟花秀 (Canvas)
+        // ==========================================
+        const bgCanvas = document.getElementById('bg-canvas');
+        const ctxBg = bgCanvas.getContext('2d');
+        let width, height;
+        let petals = [];
+        let fireworks = [];
+
+        const resizeCanvas = () => {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            bgCanvas.width = width;
+            bgCanvas.height = height;
+            initPetals();
+        };
+
+        const initPetals = () => {
+            petals = [];
+            for (let i = 0; i < 40; i++) {
+                petals.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    size: Math.random() * 4 + 3,
+                    vy: Math.random() * 1 + 0.5,
+                    vx: Math.random() * 0.5 - 0.25,
+                    angle: Math.random() * 360,
+                    spin: (Math.random() - 0.5) * 3
+                });
+            }
+        };
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x; this.y = y;
+                this.color = color;
+                this.alpha = 1;
+                this.life = Math.random() * 30 + 30;
+                this.size = Math.random() * 4 + 1;
+                
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 6 + 2;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                
+                this.gravity = 0.05;
+                this.friction = 0.94;
+            }
+            update() {
+                this.vx *= this.friction;
+                this.vy *= this.friction;
+                this.vy += this.gravity;
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= 1 / this.life;
+            }
+            draw(ctx) {
+                ctx.globalAlpha = Math.max(0, this.alpha);
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        const createFirework = (x, y) => {
+            const colors = ['#FF69B4', '#FF1493', '#FFFFFF', '#FFB6C1'];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            for (let i = 0; i < 40; i++) fireworks.push(new Particle(x, y, color));
+        };
+
+        const animateBg = () => {
+            // 清除背景，制造拖尾，使用极淡的粉色
+            ctxBg.globalAlpha = 0.3;
+            ctxBg.fillStyle = '#FFF0F5';
+            ctxBg.fillRect(0, 0, width, height);
+            
+            ctxBg.globalAlpha = 1;
+            // 绘制飘落的樱花花瓣
+            petals.forEach(p => {
+                p.y += p.vy;
+                p.x += Math.sin(p.angle * Math.PI / 180) * p.vx;
+                p.angle += p.spin;
+                
+                if (p.y > height + 10) {
+                    p.y = -10;
+                    p.x = Math.random() * width;
+                }
+                
+                ctxBg.save();
+                ctxBg.translate(p.x, p.y);
+                ctxBg.rotate(p.angle * Math.PI / 180);
+                ctxBg.fillStyle = 'rgba(255, 182, 193, 0.7)'; // 浅粉色花瓣
+                ctxBg.beginPath();
+                // 画一个水滴形代表花瓣
+                ctxBg.ellipse(0, 0, p.size, p.size/2, 0, 0, Math.PI*2);
+                ctxBg.fill();
+                ctxBg.restore();
+            });
+
+            // 绘制烟花
+            for (let i = fireworks.length - 1; i >= 0; i--) {
+                let p = fireworks[i];
+                p.update();
+                p.draw(ctxBg);
+                if (p.alpha <= 0) fireworks.splice(i, 1);
+            }
+            requestAnimationFrame(animateBg);
+        };
+
+        bgCanvas.addEventListener('pointerdown', (e) => createFirework(e.clientX, e.clientY));
+
+        // ==========================================
+        // 6. 星空琴房简谱系统 (1-7)
+        // ==========================================
+        let audioCtx;
+        // 映射简谱 1-8 对应 C4-C5 频率
+        const noteFreqs = {
+            '1': 261.63, '2': 293.66, '3': 329.63, '4': 349.23, '5': 392.00, '6': 440.00, '7': 493.88, '8': 523.25,
+            '1#': 277.18, '2#': 311.13, '4#': 369.99, '5#': 415.30, '6#': 466.16
+        };
+
+        const initAudio = () => {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        };
+
+        window.playNote = (note) => {
+            if (!audioCtx) initAudio();
+            const freq = noteFreqs[note];
+            if (!freq) return;
+
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            osc.type = 'sine'; // 更纯净的声音，像水晶
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            
+            gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+            gainNode.gain.linearRampToValueAtTime(0.6, audioCtx.currentTime + 0.05);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.2);
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + 1.2);
+
+            const keyEl = document.querySelector(`.piano-key[data-note="${note}"]`);
+            if (keyEl) {
+                keyEl.classList.add('active');
+                setTimeout(() => keyEl.classList.remove('active'), 150);
+            }
+
+            checkGameProgress(note);
+        };
+
+        const setupPianoKeys = () => {
+            const container = document.getElementById('black-keys-container');
+            const positions = [
+                { note: '1#', left: '12.5%' },
+                { note: '2#', left: '25%' },
+                { note: '4#', left: '50%' },
+                { note: '5#', left: '62.5%' },
+                { note: '6#', left: '75%' }
+            ];
+            
+            positions.forEach(pos => {
+                const btn = document.createElement('div');
+                btn.className = 'piano-key black pointer-events-auto btn-press';
+                btn.style.left = pos.left;
+                btn.dataset.note = pos.note;
+                btn.onclick = () => playNote(pos.note);
+                container.appendChild(btn);
+            });
+        };
+
+        // 简谱乐谱
+        const songs = {
+            'bigfish': ['1', '3', '5', '3', '1', '6', '5', '3', '2', '1', '2', '3', '1', '3', '5', '3', '1', '6', '5', '3', '2', '1', '2', '1'],
+            'wind': ['3', '3', '3', '1', '2', '2', '3', '1', '6', '1', '2', '3', '3', '3', '3', '1', '2', '2', '3', '1', '6', '1', '2', '1'],
+            'sunny': ['3', '2', '1', '2', '3', '3', '3', '2', '1', '2', '3', '4', '3', '2', '1'],
+            'fairy': ['5', '5', '4', '3', '3', '4', '3', '3', '4', '3', '3', '4', '3', '2', '1'],
+            'free': []
+        };
+        let currentSong = [];
+        let currentNoteIndex = 0;
+
+        window.loadSong = () => {
+            const val = document.getElementById('song-select').value;
+            currentSong = songs[val];
+            currentNoteIndex = 0;
+            renderSheet();
+        };
+
+        const renderSheet = () => {
+            const sheet = document.getElementById('sheet-music');
+            sheet.innerHTML = '';
+            if (currentSong.length === 0) {
+                sheet.innerHTML = '<div class="text-dustyrose/60 mt-4 text-lg">随心弹奏吧~</div>';
+                return;
+            }
+            
+            currentSong.forEach((note, index) => {
+                const el = document.createElement('span');
+                el.innerText = note;
+                el.className = `inline-block px-3 py-1 rounded-xl transition-all duration-300 ${index === currentNoteIndex ? 'bg-dustyrose text-white scale-110 shadow-md' : 'text-deeprose/30'}`;
+                el.id = `sheet-note-${index}`;
+                sheet.appendChild(el);
+            });
+        };
+
+        const checkGameProgress = (playedNote) => {
+            if (currentSong.length === 0 || currentNoteIndex >= currentSong.length) return;
+            
+            if (playedNote === currentSong[currentNoteIndex]) {
+                const currentEl = document.getElementById(`sheet-note-${currentNoteIndex}`);
+                currentEl.classList.remove('bg-dustyrose', 'text-white', 'scale-110', 'shadow-md');
+                currentEl.classList.add('text-dustyrose', 'bg-white/50');
+                
+                currentNoteIndex++;
+                
+                if (currentNoteIndex < currentSong.length) {
+                    const nextEl = document.getElementById(`sheet-note-${currentNoteIndex}`);
+                    nextEl.classList.remove('text-deeprose/30');
+                    nextEl.classList.add('bg-dustyrose', 'text-white', 'scale-110', 'shadow-md');
+                } else {
+                    setTimeout(() => {
+                        showFinishModal();
+                        currentNoteIndex = 0;
+                        loadSong();
+                    }, 400);
+                }
+            }
+        };
+
+        // ==========================================
+        // 7. 情绪涂鸦室
+        // ==========================================
+        const doodleCanvas = document.getElementById('doodle-canvas');
+        const ctxDoodle = doodleCanvas.getContext('2d');
+        let isDrawing = false;
+        let doodleColor = '#D87093';
+
+        const resizeDoodle = () => {
+            const rect = doodleCanvas.parentElement.getBoundingClientRect();
+            doodleCanvas.width = rect.width;
+            doodleCanvas.height = rect.height;
+            ctxDoodle.lineCap = 'round';
+            ctxDoodle.lineJoin = 'round';
+            ctxDoodle.lineWidth = 5;
+        };
+
+        const startDrawing = (e) => {
+            isDrawing = true;
+            ctxDoodle.beginPath();
+            const { x, y } = getTouchPos(doodleCanvas, e);
+            ctxDoodle.moveTo(x, y);
+        };
+
+        const draw = (e) => {
+            if (!isDrawing) return;
+            e.preventDefault();
+            const { x, y } = getTouchPos(doodleCanvas, e);
+            ctxDoodle.strokeStyle = doodleColor;
+            ctxDoodle.lineTo(x, y);
+            ctxDoodle.stroke();
+        };
+
+        const stopDrawing = () => isDrawing = false;
+
+        const getTouchPos = (canvasDom, touchEvent) => {
+            const rect = canvasDom.getBoundingClientRect();
+            const clientX = touchEvent.touches ? touchEvent.touches[0].clientX : touchEvent.clientX;
+            const clientY = touchEvent.touches ? touchEvent.touches[0].clientY : touchEvent.clientY;
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        };
+
+        window.setDoodleColor = (color, btnElement) => {
+            doodleColor = color;
+            const buttons = btnElement.parentElement.querySelectorAll('button');
+            buttons.forEach(b => {
+                b.classList.remove('border-white', 'scale-110');
+                b.classList.add('border-transparent');
+            });
+            btnElement.classList.remove('border-transparent');
+            btnElement.classList.add('border-white', 'scale-110');
+        };
+
+        window.clearDoodle = () => ctxDoodle.clearRect(0, 0, doodleCanvas.width, doodleCanvas.height);
+
+        doodleCanvas.addEventListener('mousedown', startDrawing);
+        doodleCanvas.addEventListener('mousemove', draw);
+        doodleCanvas.addEventListener('mouseup', stopDrawing);
+        doodleCanvas.addEventListener('mouseout', stopDrawing);
+        doodleCanvas.addEventListener('touchstart', startDrawing, {passive: false});
+        doodleCanvas.addEventListener('touchmove', draw, {passive: false});
+        doodleCanvas.addEventListener('touchend', stopDrawing);
+
+        // ==========================================
+        // 8. 导航与初始化
+        // ==========================================
+        window.switchTab = (tabId) => {
+            document.querySelectorAll('section').forEach(sec => {
+                sec.classList.add('hidden');
+                sec.classList.remove('flex');
+            });
+            
+            const target = document.getElementById(`sec-${tabId}`);
+            target.classList.remove('hidden');
+            target.classList.add('flex');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if(btn.dataset.target === `sec-${tabId}`) {
+                    btn.classList.replace('nav-inactive', 'nav-active');
+                } else {
+                    btn.classList.replace('nav-active', 'nav-inactive');
+                }
+            });
+
+            if(tabId === 'doodle') resizeDoodle();
+            if(tabId === 'piano') loadSong(); 
+        };
+
+        window.initApp = () => {
+            initAudio();
+            
+            const splash = document.getElementById('splash-screen');
+            splash.style.opacity = '0';
+            setTimeout(() => {
+                splash.style.display = 'none';
+                
+                const appUi = document.getElementById('app-ui');
+                appUi.classList.remove('hidden');
+                setTimeout(() => appUi.classList.remove('opacity-0'), 50);
+                
+                initFirebase();
+                updateTime();
+                setInterval(updateTime, 60000);
+                fetchWeather();
+                renderCalendar();
+                setupPianoKeys();
+                
+                resizeCanvas();
+                animateBg();
+            }, 700);
+        };
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            if(!document.getElementById('sec-doodle').classList.contains('hidden')) resizeDoodle();
+        });
+
+    </script>
+</body>
+</html>
